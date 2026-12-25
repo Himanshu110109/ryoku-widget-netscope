@@ -1,3 +1,4 @@
+
 import QtQuick
 
 QtObject {
@@ -12,6 +13,13 @@ QtObject {
     property int mediumSolved: 0
     property int hardSolved: 0
 
+    property int easyTotal: 0
+    property int mediumTotal: 0
+    property int hardTotal: 0
+
+    readonly property int totalQuestions:
+        easyTotal + mediumTotal + hardTotal
+
     signal statsUpdated()
 
     function fetchStats() {
@@ -24,16 +32,16 @@ QtObject {
         errorMessage = ""
 
         const xhr = new XMLHttpRequest()
-
         xhr.open("POST", "https://leetcode.com/graphql")
 
-        xhr.setRequestHeader(
-            "Content-Type",
-            "application/json"
-        )
+        xhr.setRequestHeader("Content-Type", "application/json")
 
         const query = `
             query userProblemsSolved($username: String!) {
+                allQuestionsCount {
+                    difficulty
+                    count
+                }
                 matchedUser(username: $username) {
                     submitStats {
                         acSubmissionNum {
@@ -67,21 +75,28 @@ QtObject {
                 const response = JSON.parse(xhr.responseText)
 
                 if (response.errors || !response.data ||
-                    !response.data.matchedUser) {
+                    !response.data.matchedUser ||
+                    !response.data.allQuestionsCount) {
                     root.errorMessage = "User not found or API error."
                     return
                 }
 
-                const stats = response.data.matchedUser
-                    .submitStats.acSubmissionNum
+                const solvedStats =
+                    response.data.matchedUser.submitStats.acSubmissionNum
+
+                const questionStats = response.data.allQuestionsCount
 
                 let total = 0
                 let easy = 0
                 let medium = 0
                 let hard = 0
 
-                for (let i = 0; i < stats.length; i++) {
-                    const item = stats[i]
+                let easyCount = 0
+                let mediumCount = 0
+                let hardCount = 0
+
+                for (let i = 0; i < solvedStats.length; i++) {
+                    const item = solvedStats[i]
 
                     if (item.difficulty === "All")
                         total = item.count
@@ -93,10 +108,25 @@ QtObject {
                         hard = item.count
                 }
 
+                for (let i = 0; i < questionStats.length; i++) {
+                    const item = questionStats[i]
+
+                    if (item.difficulty === "Easy")
+                        easyCount = item.count
+                    else if (item.difficulty === "Medium")
+                        mediumCount = item.count
+                    else if (item.difficulty === "Hard")
+                        hardCount = item.count
+                }
+
                 root.totalSolved = total
                 root.easySolved = easy
                 root.mediumSolved = medium
                 root.hardSolved = hard
+
+                root.easyTotal = easyCount
+                root.mediumTotal = mediumCount
+                root.hardTotal = hardCount
 
                 root.statsUpdated()
             } catch (e) {

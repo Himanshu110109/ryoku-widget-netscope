@@ -23,65 +23,65 @@ Item {
     property var optionOverrides: ({})
 
     readonly property real s: scaleCfg > 0 ? scaleCfg : 1
-    readonly property real cardRadius: radiusCfg >= 0 ? radiusCfg : 20
+    readonly property real cardRadius: radiusCfg >= 0 ? radiusCfg : 18
     readonly property bool compact: sizeCfg === "compact"
+    readonly property bool showCompact: compact && hasStats
 
-    readonly property color easyColor: Qt.lighter(Ryoku.Theme.primary, 1.35)
-    readonly property color mediumColor: Ryoku.Theme.primary
-    readonly property color hardColor: Qt.darker(Ryoku.Theme.primary, 1.35)
+    readonly property color easyColor: "#20B8A5"
+    readonly property color mediumColor: "#E8B52D"
+    readonly property color hardColor: "#EF5350"
 
     property bool hasStats: false
     property bool usernameLoaded: false
 
-    readonly property bool showCompact: compact && hasStats
-
-    implicitWidth: (showCompact ? 120 : 280) * s
-    implicitHeight: (showCompact ? 72 : 190) * s
+    implicitWidth: (showCompact ? 120 : 320) * s
+    implicitHeight: (showCompact ? 120 : 190) * s
 
     function loadSavedUsername() {
         if (usernameLoaded)
-            return;
+            return
 
-        const diskUsername = String(usernameFile.text() || "").trim();
-        const oldUsername = String(optionOverrides.username || "").trim();
-        const savedUsername = diskUsername || oldUsername;
+        const diskUsername = String(usernameFile.text() || "").trim()
+        const oldUsername = String(optionOverrides.username || "").trim()
+        const savedUsername = diskUsername || oldUsername
 
-        usernameLoaded = true;
+        usernameLoaded = true
 
         if (savedUsername === "")
-            return;
+            return
 
-        usernameInput.text = savedUsername;
-        api.username = savedUsername;
+        usernameInput.text = savedUsername
+        api.username = savedUsername
 
-        // Migrate an existing options-based username to the dedicated file.
         if (diskUsername === "")
-            usernameFile.setText(savedUsername);
+            usernameFile.setText(savedUsername)
 
-        api.fetchStats();
+        api.fetchStats()
     }
 
     function submitUsername() {
-        const entered = usernameInput.text.trim();
+        const entered = usernameInput.text.trim()
 
         if (entered === "")
-            return;
+            return
 
-        usernameInput.text = entered;
-        api.username = entered;
+        usernameInput.text = entered
+        api.username = entered
 
-        // Persist the username before requesting statistics.
-        usernameFile.setText(entered);
-        api.fetchStats();
+        usernameFile.setText(entered)
+        api.fetchStats()
     }
 
     LeetCodeApi {
         id: api
 
-        onStatsUpdated: root.hasStats = true
+        onStatsUpdated: {
+            root.hasStats = true
+            ring.requestPaint()
+            compactRing.requestPaint()
+        }
     }
 
-    // Persistent username storage, following Ryoku Notes.
     FileView {
         id: usernameFile
 
@@ -98,13 +98,13 @@ Item {
         onLoadFailed: root.usernameLoaded = true
     }
 
-    // Full layout
+    // Main dashboard
     Rectangle {
         id: card
 
         visible: !root.showCompact
 
-        width: 280
+        width: 320
         height: 190
         radius: root.cardRadius
         color: Ryoku.Theme.surfaceContainer
@@ -114,218 +114,377 @@ Item {
         scale: root.s
         transformOrigin: Item.TopLeft
 
+        // Username setup
         Column {
-            anchors.fill: parent
-            anchors.margins: 18
-            spacing: 12
+            anchors.centerIn: parent
+            width: 260
+            spacing: 9
+            visible: !root.hasStats
 
-            Column {
+            Label {
+                text: "LEETCODE"
+                color: Ryoku.Theme.primary
+                typeRole: "title"
+            }
+
+            Label {
+                text: "Enter your LeetCode username"
+                color: Ryoku.Theme.onSurfaceVariant
+                typeRole: "label"
+            }
+
+            Rectangle {
                 width: parent.width
-                spacing: 2
-                visible: root.hasStats
+                height: 36
+                radius: 9
+                color: Ryoku.Theme.surface
+                border.width: 1
+                border.color: Ryoku.Theme.outlineVariant
 
-                Row {
-                    width: parent.width
-                    spacing: 8
+                TextInput {
+                    id: usernameInput
 
-                    Label {
-                        id: totalLabel
-                        text: "TOTAL SOLVED"
-                        typeRole: "label"
-                        color: Ryoku.Theme.onSurfaceVariant
-                    }
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
 
-                    Item {
-                        width: Math.max(
-                            0,
-                            parent.width - totalLabel.implicitWidth
-                            - refreshLabel.implicitWidth - parent.spacing
-                        )
-                        height: 1
-                    }
+                    color: Ryoku.Theme.onSurface
+                    verticalAlignment: TextInput.AlignVCenter
+                    selectByMouse: true
+                    activeFocusOnTab: true
 
-                    Label {
-                        id: refreshLabel
-                        text: "↻"
-                        color: Ryoku.Theme.primary
-                        typeRole: "title"
-
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -8
-                            enabled: !api.loading
-                            onClicked: api.fetchStats()
-                        }
-                    }
-                }
-
-                Text {
-                    text: api.totalSolved.toString()
-                    color: Ryoku.Theme.primary
-                    font.pixelSize: 36
-                    font.weight: Font.Bold
-                    font.family: "Sans Serif"
+                    Keys.onReturnPressed: root.submitUsername()
                 }
             }
 
             Rectangle {
-                id: progressTrack
-
                 width: parent.width
-                height: 7
-                radius: 4
-                color: Ryoku.Theme.surface
-                clip: true
-                visible: root.hasStats && api.totalSolved > 0
+                height: 34
+                radius: 9
+                color: Ryoku.Theme.primary
 
-                Row {
+                Label {
+                    anchors.centerIn: parent
+                    text: api.loading ? "Loading..." : "Fetch stats"
+                    color: Ryoku.Theme.onPrimary
+                    typeRole: "label"
+                }
+
+                MouseArea {
                     anchors.fill: parent
-                    spacing: 0
-
-                    Rectangle {
-                        width: progressTrack.width * api.easySolved
-                               / Math.max(1, api.totalSolved)
-                        height: parent.height
-                        radius: 4
-                        color: root.easyColor
-                    }
-
-                    Rectangle {
-                        width: progressTrack.width * api.mediumSolved
-                               / Math.max(1, api.totalSolved)
-                        height: parent.height
-                        radius: 4
-                        color: root.mediumColor
-                    }
-
-                    Rectangle {
-                        width: progressTrack.width * api.hardSolved
-                               / Math.max(1, api.totalSolved)
-                        height: parent.height
-                        radius: 4
-                        color: root.hardColor
-                    }
+                    enabled: !api.loading
+                    onClicked: root.submitUsername()
                 }
             }
 
-            Row {
+            Label {
                 width: parent.width
-                spacing: 7
-                visible: root.hasStats
+                text: api.errorMessage
+                color: Ryoku.Theme.error
+                wrapMode: Text.WordWrap
+                visible: api.errorMessage !== ""
+            }
+        }
 
-                Repeater {
-                    model: [
-                        { name: "Easy", count: api.easySolved, accent: root.easyColor },
-                        { name: "Medium", count: api.mediumSolved, accent: root.mediumColor },
-                        { name: "Hard", count: api.hardSolved, accent: root.hardColor }
-                    ]
+        // Statistics dashboard
+        Row {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 10
+            visible: root.hasStats
 
-                    delegate: Rectangle {
-                        width: (parent.width - 14) / 3
-                        height: 59
-                        radius: 10
-                        color: Ryoku.Theme.surface
-                        border.width: 1
-                        border.color: Ryoku.Theme.primary
+            // Circular progress area
+            Item {
+                id: ringArea
 
-                        Column {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            spacing: 4
+                width: 166
+                height: 166
 
-                            Label {
-                                text: modelData.name
-                                color: modelData.accent
-                                typeRole: "label"
+                Canvas {
+                    id: ring
+
+                    anchors.fill: parent
+                    antialiasing: true
+
+                    function drawSegment(ctx, start, end, ratio, color) {
+                        const cx = width / 2
+                        const cy = height / 2
+                        const radius = 69
+
+                        ctx.beginPath()
+                        ctx.arc(cx, cy, radius, start, end, false)
+                        ctx.strokeStyle = "#454545"
+                        ctx.lineWidth = 6
+                        ctx.lineCap = "round"
+                        ctx.stroke()
+
+                        const progressEnd = start + (end - start)
+                                * Math.max(0, Math.min(1, ratio))
+
+                        if (ratio <= 0)
+                            return
+
+                        ctx.beginPath()
+                        ctx.arc(cx, cy, radius, start,
+                                progressEnd, false)
+                        ctx.strokeStyle = color
+                        ctx.lineWidth = 6
+                        ctx.lineCap = "round"
+                        ctx.stroke()
+                    }
+
+                    onPaint: {
+                        const ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+
+                        // Each segment has a gap at both ends.
+                        // This prevents the red and cyan segments touching.
+                        const gap = 0.055
+
+                        const easyStart = -Math.PI * 5 / 6 + gap
+                        const easyEnd = -Math.PI / 6 - gap
+
+                        const mediumStart = -Math.PI / 6 + gap
+                        const mediumEnd = Math.PI / 2 - gap
+
+                        const hardStart = Math.PI / 2 + gap
+                        const hardEnd = Math.PI * 7 / 6 - gap
+
+                        drawSegment(
+                            ctx,
+                            easyStart,
+                            easyEnd,
+                            api.easySolved / Math.max(1, api.easyTotal),
+                            root.easyColor
+                        )
+
+                        drawSegment(
+                            ctx,
+                            mediumStart,
+                            mediumEnd,
+                            api.mediumSolved / Math.max(1, api.mediumTotal),
+                            root.mediumColor
+                        )
+
+                        drawSegment(
+                            ctx,
+                            hardStart,
+                            hardEnd,
+                            api.hardSolved / Math.max(1, api.hardTotal),
+                            root.hardColor
+                        )
+                    }
+                }
+
+                                Column {
+                    id: ringText
+
+                    width: parent.width
+                    anchors.centerIn: parent
+                    spacing: 5
+
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 3
+
+                        Text {
+                            id: solvedNumber
+
+                            text: api.totalSolved.toString()
+                            color: Ryoku.Theme.onSurface
+                            font.pixelSize: 29
+                            font.weight: Font.Bold
+                            font.family: "Sans Serif"
+                        }
+
+                        Text {
+                            text: "/" + api.totalQuestions
+                            color: Ryoku.Theme.onSurfaceVariant
+                            font.pixelSize: 13
+                            font.family: "Sans Serif"
+                            anchors.baseline: solvedNumber.baseline
+                        }
+                    }
+
+                    Label {
+                        width: parent.width
+                        text: "✓ Solved"
+                        color: root.easyColor
+                        typeRole: "label"
+                        horizontalAlignment: Text.AlignHCenter
+                    }
+                }
+
+                Label {
+                    anchors.top: ringText.bottom
+                    anchors.topMargin: 5
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: api.loading
+                    text: "Refreshing..."
+                    color: Ryoku.Theme.onSurfaceVariant
+                    typeRole: "label"
+                }
+            }
+
+            // Difficulty cards
+            Item {
+                id: difficultyArea
+
+                width: 120
+                height: 166
+
+                Column {
+                    id: difficultyColumn
+
+                    width: parent.width
+                    spacing: 5
+
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: 3
+
+                    Repeater {
+                        model: [
+                            {
+                                name: "Easy",
+                                solved: api.easySolved,
+                                total: api.easyTotal,
+                                accent: root.easyColor
+                            },
+                            {
+                                name: "Med.",
+                                solved: api.mediumSolved,
+                                total: api.mediumTotal,
+                                accent: root.mediumColor
+                            },
+                            {
+                                name: "Hard",
+                                solved: api.hardSolved,
+                                total: api.hardTotal,
+                                accent: root.hardColor
                             }
+                        ]
 
-                            Label {
-                                text: modelData.count.toString()
-                                color: Ryoku.Theme.onSurface
-                                typeRole: "title"
-                                numeric: true
+                        delegate: Rectangle {
+                            required property var modelData
+
+                            width: difficultyColumn.width
+                            height: 46
+                            radius: 8
+                            color: Ryoku.Theme.surface
+
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 2
+
+                                Label {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.name
+                                    color: modelData.accent
+                                    typeRole: "label"
+                                }
+
+                                Label {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: modelData.solved + "/" + modelData.total
+                                    color: Ryoku.Theme.onSurface
+                                    typeRole: "body"
+                                    numeric: true
+                                }
                             }
                         }
                     }
                 }
             }
+        }
 
-            Column {
-                width: parent.width
-                spacing: 8
-                visible: !root.hasStats
+        // Floating refresh button.
+        // It no longer occupies space in the difficulty column.
+        Rectangle {
+            id: refreshButton
 
-                Label {
-                    text: "Enter LeetCode username"
-                    color: Ryoku.Theme.onSurface
-                    typeRole: "label"
-                }
+            width: 20
+            height: 20
+            radius: 10
 
-                Rectangle {
-                    width: parent.width
-                    height: 36
-                    radius: 10
-                    color: Ryoku.Theme.surface
-                    border.width: 1
-                    border.color: Ryoku.Theme.outlineVariant
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.rightMargin: 8
+            anchors.topMargin: 5
 
-                    TextInput {
-                        id: usernameInput
+            color: refreshMouse.containsMouse
+                   ? Ryoku.Theme.surface
+                   : "transparent"
 
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
+            visible: root.hasStats
 
-                        text: ""
-                        color: Ryoku.Theme.onSurface
-                        verticalAlignment: TextInput.AlignVCenter
-                        selectByMouse: true
-                        cursorVisible: true
-                        activeFocusOnTab: true
+            Label {
+                anchors.centerIn: parent
+                text: api.loading ? "…" : "↻"
+                color: Ryoku.Theme.onSurfaceVariant
+                typeRole: "label"
+            }
 
-                        Keys.onReturnPressed: root.submitUsername()
-                    }
-                }
+            MouseArea {
+                id: refreshMouse
 
-                Rectangle {
-                    width: parent.width
-                    height: 34
-                    radius: 10
-                    color: Ryoku.Theme.primary
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: !api.loading
+                onClicked: api.fetchStats()
+            }
+        }
+        Rectangle {
+            id: editUsernameButton
 
-                    Label {
-                        anchors.centerIn: parent
-                        text: api.loading ? "Loading..." : "Fetch stats"
-                        color: Ryoku.Theme.onPrimary
-                        typeRole: "label"
-                    }
+            width: 20
+            height: 20
+            radius: 10
 
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !api.loading
-                        onClicked: root.submitUsername()
-                    }
-                }
+            anchors.right: refreshButton.left
+            anchors.rightMargin: 5
+            anchors.top: parent.top
+            anchors.topMargin: 5
 
-                Label {
-                    width: parent.width
-                    text: api.errorMessage
-                    color: Ryoku.Theme.error
-                    wrapMode: Text.WordWrap
-                    visible: api.errorMessage !== ""
+            color: editMouse.containsMouse
+                   ? Ryoku.Theme.surface
+                   : "transparent"
+
+            visible: root.hasStats
+
+            Label {
+                anchors.centerIn: parent
+                text: "✎"
+                color: Ryoku.Theme.onSurfaceVariant
+                typeRole: "label"
+            }
+
+            MouseArea {
+                id: editMouse
+
+                anchors.fill: parent
+                hoverEnabled: true
+
+                onClicked: {
+                    root.hasStats = false
+
+                    Qt.callLater(function() {
+                        usernameInput.forceActiveFocus()
+                        usernameInput.selectAll()
+                    })
                 }
             }
         }
     }
 
-    // Compact total-only layout
+
+    // Compact circular progress layout
     Rectangle {
         id: compactCard
 
         visible: root.showCompact
 
         width: 120
-        height: 72
+        height: 120
         radius: root.cardRadius
         color: Ryoku.Theme.surfaceContainer
         border.width: 1
@@ -334,25 +493,109 @@ Item {
         scale: root.s
         transformOrigin: Item.TopLeft
 
+        Canvas {
+            id: compactRing
+
+            anchors.fill: parent
+            antialiasing: true
+
+            function drawSegment(ctx, start, end, ratio, color) {
+                const cx = width / 2
+                const cy = height / 2
+                const radius = 48
+
+                ctx.beginPath()
+                ctx.arc(cx, cy, radius, start, end, false)
+                ctx.strokeStyle = "#454545"
+                ctx.lineWidth = 5
+                ctx.lineCap = "round"
+                ctx.stroke()
+
+                if (ratio <= 0)
+                    return
+
+                const progressEnd = start + (end - start)
+                        * Math.max(0, Math.min(1, ratio))
+
+                ctx.beginPath()
+                ctx.arc(cx, cy, radius, start, progressEnd, false)
+                ctx.strokeStyle = color
+                ctx.lineWidth = 5
+                ctx.lineCap = "round"
+                ctx.stroke()
+            }
+
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+
+                const gap = 0.055
+
+                drawSegment(
+                    ctx,
+                    -Math.PI * 5 / 6 + gap,
+                    -Math.PI / 6 - gap,
+                    api.easySolved / Math.max(1, api.easyTotal),
+                    root.easyColor
+                )
+
+                drawSegment(
+                    ctx,
+                    -Math.PI / 6 + gap,
+                    Math.PI / 2 - gap,
+                    api.mediumSolved / Math.max(1, api.mediumTotal),
+                    root.mediumColor
+                )
+
+                drawSegment(
+                    ctx,
+                    Math.PI / 2 + gap,
+                    Math.PI * 7 / 6 - gap,
+                    api.hardSolved / Math.max(1, api.hardTotal),
+                    root.hardColor
+                )
+            }
+        }
+
         Column {
             anchors.centerIn: parent
-            spacing: 2
+            width: parent.width
+            spacing: 3
 
-            Label {
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "LEETCODE"
-                color: Ryoku.Theme.onSurfaceVariant
-                typeRole: "label"
+                spacing: 2
+
+                Text {
+                    id: compactSolved
+
+                    text: api.totalSolved.toString()
+                    color: Ryoku.Theme.onSurface
+                    font.pixelSize: 23
+                    font.bold: true
+                    font.family: "Sans Serif"
+                }
+
+                Text {
+                    text: "/" + api.totalQuestions
+                    color: Ryoku.Theme.onSurfaceVariant
+                    font.pixelSize: 10
+                    anchors.baseline: compactSolved.baseline
+                }
             }
 
             Label {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: api.totalSolved.toString()
-                color: Ryoku.Theme.primary
-                font.pixelSize: 24
-                typeRole: "title"
-                numeric: true
+                width: parent.width
+                text: "✓ Solved"
+                color: root.easyColor
+                typeRole: "label"
+                horizontalAlignment: Text.AlignHCenter
             }
         }
     }
+
+    Component.onCompleted: {
+        compactRing.requestPaint()
+    }
+
 }

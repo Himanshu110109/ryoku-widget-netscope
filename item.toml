@@ -14,10 +14,10 @@ repo = "https://github.com/himanshu110109/ryoku-widget-netscope"
 ryoku = "2.0"
 preview = "preview.webp"
 screenshots = [
-    "screenshots/screenshot-7.webp",
-    "screenshots/screenshot-5.webp",
-    "screenshots/screenshot-6.webp",
-    "screenshots/screenshot-8.webp"
+    "screenshots/screenshot-1.webp",
+    "screenshots/screenshot-2.webp",
+    "screenshots/screenshot-3.webp",
+    "screenshots/screenshot-4.webp"
 ]
 
 [shell]

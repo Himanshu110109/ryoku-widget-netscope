@@ -23,7 +23,7 @@ Item {
     readonly property real s: scaleCfg > 0 ? scaleCfg : 1
     readonly property real cardRadius: radiusCfg >= 0 ? radiusCfg : 18
 
-    implicitWidth: 280 * s
+    implicitWidth: 200 * s
     implicitHeight: 142 * s
 
     function formatSpeed(bytesPerSecond) {
@@ -44,7 +44,7 @@ Item {
     }
 
     Column {
-        width: 280
+        width: 200
         spacing: 10
         scale: root.s
         transformOrigin: Item.TopLeft
